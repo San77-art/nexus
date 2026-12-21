@@ -178,6 +178,13 @@ pub fn sign_out(cx: &mut App) {
     cx.set_global(syncs);
 }
 
+/// A sign-out dropped the token: its cleanup is marked pending before any sign-in can come ([`cleanup::mark_sign_out`]).
+pub fn mark_sign_out() {
+    if let Some(root) = root() {
+        cleanup::mark_sign_out(root);
+    }
+}
+
 /// Stop every sync and removal check. Their sign-in's epoch ends, so none of them opens a cache from now on.
 fn stop_all(syncs: &mut Syncs) {
     syncs.removing.clear();
