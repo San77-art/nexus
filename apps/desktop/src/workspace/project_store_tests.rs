@@ -778,15 +778,120 @@ fn links_found_before_the_runner_are_written_once_it_holds_the_store(cx: &mut Te
     });
 }
 
-/// The runner's side of the window's links, for a test.
+/// Send the window's pending links through `sink`, as its next link pass does.
+fn send_pending(workspace: &Entity<Workspace>, sink: &std::rc::Rc<Sink>, cx: &mut VisualTestContext) {
+    let sink = sink.clone();
+    workspace.update_in(cx, |workspace, _, cx| workspace.send_links(None, Some(sink), cx));
+}
+
+/// A write the store refused is held, not sent again on the refresh the refusal causes (no loop). Changed links go.
+/// One it took is not sent again.
+#[gpui_kit::test]
+fn links_the_store_did_not_take_are_written_again(cx: &mut TestAppContext) {
+    let (workspace, backend, cx) = fixture(cx);
+    crate::projects_mode::save(&scope("refused", "p1"), Mode::Gateway).unwrap();
+    read(&workspace, account("refused", "p1"), cx);
+    answer(&backend, Ok(seeded()), cx);
+    let sink = std::rc::Rc::new(Sink::default());
+    workspace.update_in(cx, |workspace, _, cx| {
+        workspace.projects = vec![folder("l-mine", Some("https://github.com/me/notes"), false)];
+        workspace.groups.groups.set_gateway_link("l-mine", "web");
+        workspace.link_project_folders(cx);
+    });
+    send_pending(&workspace, &sink, cx);
+    assert_eq!(sink.writes.borrow().len(), 1);
+    sink.answer(Err("database is locked".into()));
+    cx.run_until_parked();
+    send_pending(&workspace, &sink, cx);
+    assert_eq!(sink.writes.borrow().len(), 1, "held until the links change: no loop");
+    workspace.update_in(cx, |workspace, _, cx| {
+        workspace
+            .projects
+            .push(folder("l-two", Some("https://github.com/me/two"), false));
+        workspace.groups.groups.set_gateway_link("l-two", "web");
+        workspace.link_project_folders(cx);
+    });
+    send_pending(&workspace, &sink, cx);
+    assert_eq!(sink.writes.borrow().len(), 2, "changed links go");
+    sink.answer(Ok(()));
+    cx.run_until_parked();
+    send_pending(&workspace, &sink, cx);
+    assert_eq!(sink.writes.borrow().len(), 2, "taken: nothing to send");
+}
+
+/// D169 (#2092 majors 2 and 4): a write still queued when the window leaves its account never runs, not even once
+/// the window is back in the same account. Its links are written again then.
+#[gpui_kit::test]
+fn a_retry_cancelled_by_leaving_is_written_on_return(cx: &mut TestAppContext) {
+    let (workspace, backend, cx) = fixture(cx);
+    crate::projects_mode::save(&scope("leaving", "p1"), Mode::Gateway).unwrap();
+    read(&workspace, account("leaving", "p1"), cx);
+    answer(&backend, Ok(seeded()), cx);
+    let sink = std::rc::Rc::new(Sink::default());
+    let projects = vec![folder("l-mine", Some("https://github.com/me/notes"), false)];
+    workspace.update_in(cx, |workspace, _, cx| {
+        workspace.projects = projects.clone();
+        workspace.groups.groups.set_gateway_link("l-mine", "web");
+        workspace.link_project_folders(cx);
+    });
+    send_pending(&workspace, &sink, cx);
+    let still = sink.stills.borrow_mut().pop().expect("the write's check");
+    assert!(still(), "the window still writes for this account");
+    workspace.update_in(cx, |workspace, _, cx| workspace.leave_org(cx));
+    assert!(!still(), "a write queued for the account the window left is dropped");
+    // The runner drops it, as the guard does.
+    sink.answer(Err("This command's original source authority expired.".into()));
+    cx.run_until_parked();
+    // Back in the same account: its projects list is kept, so nothing is read again.
+    read(&workspace, account("leaving", "p1"), cx);
+    send_pending(&workspace, &sink, cx);
+    assert!(
+        !still(),
+        "back in the same account, the earlier visit's write still doesn't run"
+    );
+    workspace.update_in(cx, |workspace, _, cx| {
+        workspace.projects = projects.clone();
+        workspace.groups.groups.set_gateway_link("l-mine", "web");
+        workspace.link_project_folders(cx);
+    });
+    send_pending(&workspace, &sink, cx);
+    let writes = sink.writes.borrow();
+    assert_eq!(writes.len(), 2, "the links go again on return");
+    let folders = |rows: &[nexus_workbench::project_links::ProjectLink]| {
+        rows.iter().map(|row| row.local_project_id.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(folders(&writes[1].1), folders(&writes[0].1));
+}
+
+/// The runner's side of the window's links, for a test. Each write's answer waits for [`Sink::answer`].
 #[derive(Default)]
 struct Sink {
     writes: std::cell::RefCell<Vec<(String, Vec<nexus_workbench::project_links::ProjectLink>)>>,
+    answers: std::cell::RefCell<Vec<futures::channel::oneshot::Sender<Result<(), String>>>>,
+    /// Each write's check, which the runner reads as the write goes.
+    stills: std::cell::RefCell<Vec<Box<dyn Fn() -> bool + Send + Sync>>>,
+}
+
+impl Sink {
+    /// Answer the oldest write still waiting.
+    fn answer(&self, result: Result<(), String>) {
+        let waiting = self.answers.borrow_mut().remove(0);
+        let _ = waiting.send(result);
+    }
 }
 
 impl super::LinkSink for Sink {
-    fn set_project_links(&self, scope: String, rows: Vec<nexus_workbench::project_links::ProjectLink>) {
+    fn set_project_links(
+        &self,
+        scope: String,
+        rows: Vec<nexus_workbench::project_links::ProjectLink>,
+        still: Box<dyn Fn() -> bool + Send + Sync>,
+    ) -> futures::channel::oneshot::Receiver<Result<(), String>> {
         self.writes.borrow_mut().push((scope, rows));
+        self.stills.borrow_mut().push(still);
+        let (done, answer) = futures::channel::oneshot::channel();
+        self.answers.borrow_mut().push(done);
+        answer
     }
 }
 
