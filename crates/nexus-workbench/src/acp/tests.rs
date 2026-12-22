@@ -9,6 +9,9 @@ mod antigravity_app;
 mod generic;
 mod grok;
 mod levels;
+pub(super) mod mode_option;
+mod profile_compatibility;
+mod usage;
 
 fn antigravity(start: &Start) -> Driver {
     Driver::new(start, ACP_PROFILE)
