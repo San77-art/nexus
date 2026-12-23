@@ -516,6 +516,7 @@ fn in_the_cloud(project: String, text: String) -> StartIntent {
         worktree: None,
         base: None,
         branch: None,
+        branch_prefix: None,
         review: None,
         attachments: Vec::new(),
     }
