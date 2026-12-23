@@ -2020,6 +2020,10 @@ impl Workspace {
         if self.side.server.is_some() {
             return self.ensure_server_terminal(window, cx);
         }
+        // A cloud session not made yet: its project's shell would run on this computer, not on the machine.
+        if super::cloud_unmade::open(self) {
+            return None;
+        }
         Some(self.ensure_local_terminal(window, cx))
     }
 
@@ -2402,6 +2406,13 @@ impl Workspace {
         self.side.server.as_deref()
     }
 
+    /// A cloud session not made yet has no shell: its Commands tab says why ([`super::cloud_unmade`]).
+    fn show_cloud_unmade_note(&mut self, cx: &mut Context<Self>) {
+        self.side.open = true;
+        self.side.tool = Tool::Terminal;
+        cx.notify();
+    }
+
     /// Run `command` in a new terminal of the folder's set, named `name` or after the command, shown and focused: Run on
     /// a shell block (`code_block.rs`) and a project command, as the Nexus app's `runInTerminal`. The first terminal of
     /// a folder runs it itself.
@@ -2430,6 +2441,10 @@ impl Workspace {
         if self.route_commands_action(window, cx, move |commands, cx| {
             commands.run(detached_command, detached_name, cx)
         }) {
+            return;
+        }
+        if super::cloud_unmade::open(self) {
+            self.show_cloud_unmade_note(cx);
             return;
         }
         if self.side.bottom_beta && !self.side.shows_commands() {
@@ -3079,6 +3094,7 @@ impl Workspace {
                 Tool::Changes => self.side.changes.clone().map(|view| view.into_any_element()),
                 Tool::Files => Some(self.render_files_body(palette, cx)),
                 // A server's session shows its Commands when its host shares them, else its own shell or a note.
+                Tool::Terminal if super::cloud_unmade::open(self) => super::cloud_unmade::tab(self, palette),
                 Tool::Terminal if self.side.has_commands() => Some(self.render_commands_body(palette, cx)),
                 Tool::Terminal if self.side.server.is_some() && self.side.terminal().is_none() => {
                     Some(crate::side::note(crate::side::server::NO_TERMINAL, palette).into_any_element())
@@ -3678,6 +3694,8 @@ mod command_key_tests;
 
 #[cfg(test)]
 mod bottom_panel_tests;
+#[cfg(test)]
+mod cloud_unmade_tests;
 #[cfg(test)]
 mod home_tests;
 #[cfg(test)]
