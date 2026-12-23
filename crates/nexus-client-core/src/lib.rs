@@ -18,6 +18,7 @@ pub mod agent_sessions;
 pub mod chat;
 pub mod error;
 pub mod http;
+pub mod notifications;
 pub mod org;
 pub mod search;
 pub mod skills;
