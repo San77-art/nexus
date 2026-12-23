@@ -907,7 +907,7 @@ impl CodeRunner {
         apply_accounts(&workbench, &settings);
         // The pull request watch runs with the store, as the sessions do.
         if loops.pull_watch {
-            crate::pr_watch::start(workbench.clone(), &runtime);
+            crate::pr_watch::start(workbench.clone(), host.session_logs.clone(), &runtime);
         }
         // The built-in server's socket and outside access, served only by the store's owner. Each tells the windows
         // to draw again when a card or a prompt opens or closes.
@@ -1141,6 +1141,7 @@ impl CodeRunner {
                     data: data.clone(),
                     scope: scope_now,
                 },
+                host.session_logs.clone(),
                 &runtime,
             );
         }
