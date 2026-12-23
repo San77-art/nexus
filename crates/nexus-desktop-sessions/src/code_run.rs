@@ -410,6 +410,7 @@ mod local_rows;
 mod local_shells;
 mod mcp_setup;
 mod projects;
+mod related_sessions;
 pub mod secret_request;
 mod service_handoff;
 mod session_drafts;
@@ -1694,8 +1695,11 @@ impl CodeRunner {
 
     /// The older call `name`: over the core protocol when it has the words (`local_commands.rs`).
     pub(crate) fn call(&self, name: &'static str, args: Value) -> Answer<Value> {
-        let logs = self.session_logs();
+        let (logs, data) = (self.session_logs(), self.host.data.clone());
         self.ask(move |api| async move {
+            if let Some(done) = logs.related_call(name, &args, &data).await {
+                return done;
+            }
             if let Some(answer) = logs.delete_call(name, &args).await {
                 return answer;
             }
@@ -1903,12 +1907,26 @@ impl CodeRunner {
 
     /// Record a voice call's end-of-call card in the session's log (`wb_voice_call`).
     pub fn voice_call(&self, thread_id: String, call: nexus_workbench::event::VoiceCall) {
-        self.run(move |api| async move { api.voice_call(thread_id, call).await.map(|()| None) });
+        let logs = self.session_logs();
+        self.run(move |api| async move {
+            match logs.add_card(&thread_id, WbEvent::VoiceCall(call.clone())).await {
+                Some(done) => done,
+                None => api.voice_call(thread_id, call).await,
+            }
+            .map(|()| None)
+        });
     }
 
     /// Record a purchase's receipt in the session's log (`wb_receipt`).
     pub fn receipt(&self, thread_id: String, receipt: nexus_workbench::event::Receipt) {
-        self.run(move |api| async move { api.receipt(thread_id, receipt).await.map(|()| None) });
+        let logs = self.session_logs();
+        self.run(move |api| async move {
+            match logs.add_card(&thread_id, WbEvent::Receipt(receipt.clone())).await {
+                Some(done) => done,
+                None => api.receipt(thread_id, receipt).await,
+            }
+            .map(|()| None)
+        });
     }
 
     /// A change to a message that waits: over the core protocol (`local_commands.rs`), else the older way.
@@ -2025,7 +2043,11 @@ impl CodeRunner {
         turn: Option<i64>,
         subscription: Option<nexus_workbench::ForkSubscription>,
     ) -> futures::channel::oneshot::Receiver<Result<String, String>> {
+        let logs = self.session_logs();
         self.ask(move |api| async move {
+            if let Some(forked) = logs.fork(&thread_id, turn, subscription.as_ref()).await {
+                return forked;
+            }
             api.thread_fork_with_subscription(&thread_id, turn, subscription)
                 .await
                 .map(|thread| thread.id)
