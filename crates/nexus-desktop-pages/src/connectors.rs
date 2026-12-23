@@ -65,6 +65,7 @@ pub fn build(ctx: Ctx, side: Side, window: &mut Window, cx: &mut App) -> Option<
             side,
             gallery: gallery::Gallery::default(),
             columns: 1,
+            drawer: drawer::Drawer::new(cx),
             abilities: HashMap::new(),
             abilities_open: None,
             me: Load::Loading,
@@ -134,6 +135,7 @@ mod access_review;
 /// Discover (`assistant_views/discover.rs`) reads its `short_line` too.
 pub(super) mod cards;
 mod chat_review;
+mod drawer;
 mod gallery;
 mod mine_view;
 mod model;
@@ -154,6 +156,7 @@ mod write_labels;
 mod policy_tests;
 
 use cards::*;
+pub use drawer::connector_details_key;
 // `list` is also a gpui_kit name: say which one the page means.
 #[allow(unused_imports)]
 use model::list;

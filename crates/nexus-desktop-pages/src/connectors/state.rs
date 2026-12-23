@@ -33,6 +33,7 @@ pub(super) struct ConnectorsPage {
     pub(super) side: Side,
     pub(super) gallery: gallery::Gallery,
     pub(super) columns: u16,
+    pub(super) drawer: drawer::Drawer,
     /// What each opened connector lets agents do, read when its row first opens.
     pub(super) abilities: HashMap<String, Load<Vec<Ability>>>,
     /// The connector whose abilities list is unfolded.
@@ -177,11 +178,18 @@ impl ConnectorsPage {
     pub(super) fn toggle(&mut self, card: &Card, window: &mut Window, cx: &mut Context<Self>) {
         self.access_review = None;
         if self.open.as_deref() == Some(card.connector.name.as_str()) {
-            self.open = None;
-            cx.notify();
+            if self.side == Side::Mine {
+                self.dismiss(window, cx);
+            } else {
+                self.open = None;
+                cx.notify();
+            }
             return;
         }
         self.open = Some(card.connector.name.clone());
+        if self.side == Side::Mine {
+            self.drawer.open(window, cx);
+        }
         self.confirm = None;
         let name = &card.connector.name;
         if (self.side == Side::Org || !card.connector.operations.is_empty()) && !self.abilities.contains_key(name) {
