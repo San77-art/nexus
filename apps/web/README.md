@@ -102,8 +102,7 @@ chat's address finds nothing: `web/vercel.json` does this for the bundle's own h
   each one the first time a page shows one of its characters (`src/fonts.rs`).
 - Arabic and Hebrew join and read right to left within a line. A message whose first letter is right to left aligns
   right, as `dir="auto"` does in a browser (`src/direction.rs`). The whole message follows its first letter: GPUI Kit's
-  Markdown view has no direction per paragraph yet. A right-to-left paragraph longer than one line still wraps at
-  the wrong place: GPUI wraps the glyphs in display order, not reading order.
+  Markdown view has no direction per paragraph yet.
 - GPUI Kit's icons (the code block's Copy, for one) are built into the bundle.
 - An answer goes on in Nexus, whoever watches: after another chat, a reload, sleep or a lost network, the app shows
   the rest. A lost connection comes back by itself, and the app says so only when it takes a while (`src/health.rs`).
