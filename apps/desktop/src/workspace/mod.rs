@@ -1015,7 +1015,15 @@ impl Workspace {
                 cx.notify();
             }),
             // A resize closes the cite toolbar over a selection (`cite_selection.rs`).
-            cx.observe_window_bounds(window, |this, window, cx| this.cite_window_changed(window, cx)),
+            cx.observe_window_bounds(window, |this, window, cx| {
+                // A new text size moves the head's icons (`zoom::set`), and the traffic lights go with them.
+                #[cfg(target_os = "macos")]
+                if !this.panel {
+                    window
+                        .set_traffic_light_position(window_head::traffic_lights(crate::frost::INSET, gpui::ui_zoom()));
+                }
+                this.cite_window_changed(window, cx)
+            }),
             // The system went light or dark: the kit follows the choice, which may be System (`apply_kit_theme`).
             cx.observe_window_appearance(window, |this, window, cx| {
                 crate::appearance::seen(window.appearance());
@@ -3143,7 +3151,13 @@ impl Workspace {
         // The head starts and ends `frost::INSET` further in inside the sidebar card (`window_head::head`).
         let ide = self.ide_active();
         let open = self.sidebar.open && !ide && !compact_settings;
-        let head = window_head::head(open, show_navigation, self.sidebar_width()).when(show_navigation, |head| {
+        let head = window_head::head(open, show_navigation, self.sidebar_width());
+        // With no traffic lights, the first icon is the head's: over the rail's, whose hairline sets them 1.5 further in.
+        let head = head.when(
+            open && show_navigation && cfg!(not(target_os = "macos")) && crate::paths::new_design(),
+            |head| head.pl(px(window_head::lead(true) + 1.5)),
+        );
+        let head = head.when(show_navigation, |head| {
             head.children(self.render_ide_explorer_toggle(palette, cx))
                 .when(!ide, |head| {
                     let name = if open || self.settings.shell.nav_overlay {
@@ -3195,8 +3209,7 @@ impl Workspace {
                         .on_click(cx.listener(|this, _, window, cx| this.go(1, window, cx))),
                 )
         });
-        // The rule under the session and the Workbench is `under_head`'s, beside the sidebar card. The head is
-        // art-free: a screen's art starts under it.
+        // The head is art-free: a screen's art starts under it.
         window_head::bar().child(
             window_head::content()
                 // A double click follows the desktop's setting (`title_bar.rs`), before GPUI Kit's bar maximizes.
@@ -3330,7 +3343,6 @@ impl Render for Workspace {
         let onboarding = matches!(self.auth, Auth::SignedIn) && self.onboarding.active();
         let show_navigation = self.workspace_open() && !onboarding;
         let board = show_navigation && self.org_scope.active_board().is_some();
-        let board_workspace = show_navigation && channels::ChannelsOpen::available(self, cx);
         let (side_pane, side_head) = if show_navigation && !board {
             self.render_side_pane(side_frame, palette, window, cx)
                 .map_or((None, None), |(pane, head)| (Some(pane), head))
@@ -3375,7 +3387,6 @@ impl Render for Workspace {
                 .size_full()
                 .child(self.render_sidebar(cx))
                 .child(with_bottom_panel(
-                    palette,
                     side_pane.into_iter().collect(),
                     bottom,
                     bottom_maximized,
@@ -3413,7 +3424,6 @@ impl Render for Workspace {
                     .size_full()
                     .when(!compact, |body| body.child(self.render_sidebar(cx)))
                     .child(with_bottom_panel(
-                        palette,
                         std::iter::once(main.into_any_element()).chain(side_pane).collect(),
                         bottom,
                         bottom_maximized,
@@ -3515,12 +3525,8 @@ impl Render for Workspace {
                             solid.raised
                         }))
                     })
-                    .when(!ide && !board_workspace, |root| {
-                        root.when(!compact, |root| root.children(self.render_sidebar_card(look)))
-                    })
-                    .when(!ide && board_workspace, |root| {
-                        root.children(self.render_board_sidebar_ground(palette))
-                    })
+                    // The same card for every organization, with or without Board.
+                    .when(!ide && !compact, |root| root.children(self.render_sidebar_card(look)))
             })
             .child(usage::listener(self.panel, &self.view, window))
             .child(crate::selection::release_ends_selection())
@@ -3716,11 +3722,11 @@ pub(super) fn hairline(palette: Palette) -> Div {
 pub(super) use nexus_desktop_ui::window_head::under_head;
 
 /// [`under_head`] holding `row`, with the bottom panel under it; maximized, the panel alone.
-fn with_bottom_panel(palette: Palette, row: Vec<AnyElement>, panel: Option<AnyElement>, maximized: bool) -> Div {
+fn with_bottom_panel(row: Vec<AnyElement>, panel: Option<AnyElement>, maximized: bool) -> Div {
     let Some(panel) = panel else {
-        return under_head(palette).children(row);
+        return under_head().children(row);
     };
-    under_head(palette).child(
+    under_head().child(
         v_flex()
             .flex_1()
             .min_w(px(0.))
