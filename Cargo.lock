@@ -6849,6 +6849,7 @@ dependencies = [
  "nexus-desktop-side",
  "nexus-desktop-ui",
  "nexus-desktop-voice",
+ "nexus-view-models",
  "nexus-workbench",
  "serde_json",
 ]
