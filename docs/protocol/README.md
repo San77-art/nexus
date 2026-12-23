@@ -79,6 +79,9 @@ Calls about different resources do not wait for each other.
 
 - So `sendSessionMessage` followed by `interruptSession` does what it says.
   An interrupt never waits behind a slow `pull`.
+- An app that watches a session gets the answer to its command before the pushes that the command caused.
+  `answerUiRequest` keeps this order too. Three commands can wait for an agent, so their pushes can come first:
+  `sendSessionMessage`, `configureSession` and `rewindSession`.
 - A program that reads no keys can keep `writeTerminal` waiting. So `closeTerminal`, and `changeTerminal` with `stop`,
   can run before the calls sent before them. On the engine they wait 1 second first.
 - Reads have no order. A read sees every change that answered before the read was sent.
