@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::event::{
-    AgentCapabilities, Effort, Image, PLAN_TOOL, PermissionMode, QUESTION_TOOL, SessionAgent, Usage, Via, WbEvent,
+    AgentCapabilities, Effort, Image, PLAN_TOOL, PermissionMode, QUESTION_TOOL, SessionAgent, Usage, WbEvent,
 };
 use crate::harness::{Harness, RunFacts, ToolNames, harness};
 
@@ -708,15 +708,7 @@ pub fn label(agent: SessionAgent) -> &'static str {
     harness(agent).label()
 }
 
-/// Whether a session of `agent` paid `via` may run in fast mode: Claude Code always; Codex only on the person's plan,
-/// because Gateway has no price for its `priority` service tier yet.
-pub fn fast_allowed(agent: SessionAgent, via: Via) -> bool {
-    match agent {
-        SessionAgent::Claude => true,
-        SessionAgent::Codex => via == Via::Subscription,
-        _ => false,
-    }
-}
+pub use nexus_session_types::fast_mode::fast_allowed;
 
 /// Whether the workbench answers an ask about `tool` without the person.
 /// Nexus answers its own agent's permission asks in Auto and Full access.
