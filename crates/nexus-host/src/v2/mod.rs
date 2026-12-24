@@ -40,6 +40,7 @@ mod project_settings;
 mod projects;
 #[cfg(test)]
 mod projects_tests;
+mod pull_requests;
 #[cfg(test)]
 mod requests_tests;
 #[cfg(test)]
@@ -175,6 +176,7 @@ fn server_hello(server: &Server, limits: Limits) -> ServerHello {
         Feature::WorkspaceExtras,
         Feature::AgentWork,
         Feature::SessionDetails,
+        Feature::PullRequests,
         Feature::ProjectSettings,
         Feature::Folders,
         Feature::Projects,
