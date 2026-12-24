@@ -4,6 +4,7 @@
 import type { Json, JsonObject, Received, Setup, SetupSession, SetupStart, SetupTool, Target } from "./conformance";
 import { changeAgentWork, readAgentWork } from "./fake-agent-work";
 import { FakeCommands, FakeUploads, changePulls, pullsOf } from "./fake-extras";
+import { FakeMachines } from "./fake-machines";
 import { FakeProjects } from "./fake-projects";
 import { type Answer, Refusal } from "./fake-refusal";
 import { FakeAsks } from "./fake-requests";
@@ -56,6 +57,8 @@ const INTERNAL = new Set([
   "updateProject",
   "removeProject",
   "signInEngine",
+  "watchMachines",
+  "changeMachine",
   "deleteSession",
   "startFromSession",
   "finishSession",
@@ -91,6 +94,7 @@ const INTERNAL = new Set([
 /** The operations that change state: each needs idempotencyKey. */
 const CHANGES_STATE = new Set([
   "addProject",
+  "changeMachine",
   "updateProject",
   "removeProject",
   "sendSessionMessage",
@@ -137,6 +141,8 @@ const REQUIRED: Record<string, string[]> = {
   ping: [],
   unwatch: ["sub"],
   watchAccount: [],
+  watchMachines: [],
+  changeMachine: ["machine", "change"],
   listProjects: [],
   addProject: ["folder"],
   listFolders: ["path"],
@@ -294,6 +300,7 @@ interface Watch {
   follows:
     | { kind: "events"; queue: string; asks: string }
     | { kind: "account" }
+    | { kind: "machines" }
     | { kind: "changes"; ask: Ask; sent: string }
     | { kind: "terminal"; terminal: string }
     | ({ kind: "sessions" } & ListWatch);
@@ -374,6 +381,7 @@ export class FakeServer implements Target {
   private start: SetupStart = {};
   private account: Pick<Setup, "orgs" | "projects"> = {};
   private projects = new FakeProjects([]);
+  private machines = new FakeMachines([]);
   private uiWaits: UiWait[] = [];
   private connections = 0;
   private limits = LIMITS;
@@ -392,6 +400,7 @@ export class FakeServer implements Target {
     this.start = setup.start ?? {};
     this.account = { orgs: setup.orgs ?? [], projects: setup.projects ?? [] };
     this.projects = new FakeProjects(setup.projects ?? []);
+    this.machines = new FakeMachines(setup.machines ?? []);
     this.connectsOut = setup.connectsOut ?? false;
     for (const session of setup.sessions ?? []) this.add(session);
   }
@@ -584,7 +593,7 @@ export class FakeServer implements Target {
         connection: `co_${this.connections}`,
         ...(this.connectsOut ? { machine: "fake-computer" } : {}),
       },
-      features: ["sessions", "workspace", "terminals", "chatSettings", "fullWorkspace", "sharedCommands", "commandHistory", "sessionLifecycle", "relatedSessions", "sessionCards", "workspaceExtras", "sessionRequests", "agentWork", "sessionDetails", "projectSettings", "folders", "nestedSessions"],
+      features: ["sessions", "workspace", "terminals", "chatSettings", "fullWorkspace", "sharedCommands", "commandHistory", "sessionLifecycle", "relatedSessions", "sessionCards", "workspaceExtras", "sessionRequests", "agentWork", "sessionDetails", "projectSettings", "folders", "nestedSessions", "machines"],
       limits: this.limits,
       now: this.now(),
     };
@@ -717,6 +726,14 @@ export class FakeServer implements Target {
         });
         return { sub };
       }
+      case "watchMachines": {
+        const sub = this.newSub();
+        after.push(() => {
+          this.app.watches.set(sub, { session: "", follows: { kind: "machines" }, read: 0 });
+          this.sendTo(sub, "machinesChanged", this.machines.list());
+        });
+        return { sub };
+      }
       case "watchSessions": {
         if (args.within !== undefined) this.session(args.within);
         const sub = this.newSub();
@@ -783,6 +800,7 @@ export class FakeServer implements Target {
     if (name === "createSession") return this.createSession(args, after);
     if (name === "uploadAttachment") return this.upload(args);
     if (name === "addProject") return this.projects.add(args);
+    if (name === "changeMachine") return this.changeMachine(args, after);
     if (name === "updateProject") return this.projects.update(args);
     if (name === "removeProject") return this.projects.remove(args);
     if (name === "setProjectCommands") return this.commands.set(this.namedProject(args), args.commands);
@@ -1268,6 +1286,22 @@ export class FakeServer implements Target {
         this.sendTo(sub, "sessionQueue", { session, queue });
       }
     });
+  }
+
+  private changeMachine(args: JsonObject, after: (() => void)[]): JsonObject {
+    const later = (ms: number) => new Date(START_MS + this.clock + ms).toISOString();
+    const { machine, changed } = this.machines.change(args, this.now(), later);
+    const payload = { reset: false, more: false, rows: [machine], removed: [] };
+    if (changed) {
+      after.push(() =>
+        this.each(() => {
+          for (const [sub, { follows }] of [...this.app.watches]) {
+            if (follows.kind === "machines") this.sendTo(sub, "machinesChanged", payload);
+          }
+        }),
+      );
+    }
+    return { machine };
   }
 
   private sendAsks(): void {
