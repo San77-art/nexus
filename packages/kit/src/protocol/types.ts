@@ -611,6 +611,15 @@ export type DeleteSessionArgs = {
   idempotencyKey: string;
 };
 
+export type DeleteSessionFileArgs = {
+  session: string;
+  /** The file itself: never a folder or a link. */
+  path: string;
+  /** The hash of the file that the person looked at, as `readSessionFile` gives it. */
+  baseSha256: string;
+  idempotencyKey: string;
+};
+
 /**
  * Text of one item (an answer or a thinking block) before its final event, which carries the same `id`.
  *
@@ -666,7 +675,7 @@ export type EventBody = {
   [key: string]: unknown;
 };
 
-export type Feature = "sessions" | "account" | "actions" | "browser" | "secret" | "window" | "consent" | "workspace" | "terminals" | "chatSettings" | "fullWorkspace" | "sharedCommands" | "commandHistory" | "sessionLifecycle" | "relatedSessions" | "sessionCards" | "workspaceExtras" | "sessionRequests" | "agentWork" | "sessionDetails" | "projectSettings" | "folders" | "nestedSessions" | "projects" | "noProject" | "pullRequests" | "machines" | "agents" | "agentAccounts" | (string & {});
+export type Feature = "sessions" | "account" | "actions" | "browser" | "secret" | "window" | "consent" | "workspace" | "terminals" | "chatSettings" | "fullWorkspace" | "sharedCommands" | "commandHistory" | "sessionLifecycle" | "relatedSessions" | "sessionCards" | "workspaceExtras" | "sessionRequests" | "agentWork" | "sessionDetails" | "projectSettings" | "folders" | "nestedSessions" | "projects" | "noProject" | "pullRequests" | "deleteFile" | "machines" | "agents" | "agentAccounts" | (string & {});
 
 /** One changed file with its hunks. */
 export type FileDiff = {
@@ -2989,6 +2998,8 @@ export interface Operations {
 
   writeSessionFile: { args: WriteSessionFileArgs; answer: WriteSessionFileAnswer };
 
+  deleteSessionFile: { args: DeleteSessionFileArgs; answer: Empty };
+
   readSessionOutput: { args: ReadSessionOutputArgs; answer: ReadSessionFileAnswer };
 
   getSessionChanges: { args: GetSessionChangesArgs; answer: GetSessionChangesAnswer };
@@ -3798,6 +3809,18 @@ export const OPERATIONS = [
       "engine"
     ],
     "feature": "workspace",
+    "idempotencyKey": true,
+    "pushes": []
+  },
+  {
+    "name": "deleteSessionFile",
+    "level": "internal",
+    "scope": null,
+    "servers": [
+      "gateway",
+      "engine"
+    ],
+    "feature": "deleteFile",
     "idempotencyKey": true,
     "pushes": []
   },

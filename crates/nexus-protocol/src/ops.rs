@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::agent_work::*;
 use crate::agents::*;
 use crate::args::*;
+use crate::delete_file::*;
 use crate::extras::*;
 use crate::folders::*;
 use crate::machines::*;
@@ -145,6 +146,7 @@ const FULL_WORKSPACE: Option<&str> = Some("fullWorkspace");
 const WORKSPACE_EXTRAS: Option<&str> = Some("workspaceExtras");
 const AGENT_WORK: Option<&str> = Some("agentWork");
 const PULL_REQUESTS: Option<&str> = Some("pullRequests");
+const DELETE_FILE: Option<&str> = Some("deleteFile");
 const PROJECT_SETTINGS: Option<&str> = Some("projectSettings");
 const FOLDERS: Option<&str> = Some("folders");
 const PROJECTS: Option<&str> = Some("projects");
@@ -421,6 +423,11 @@ operations! {
     /// Writes a file, if it still has the `sha256` the app read.
     WriteSessionFile = "writeSessionFile" (WriteSessionFileArgs => WriteSessionFileAnswer) {
         scope: None, level: Internal, servers: Both, feature: WORKSPACE, changes_state: true,
+        pushes: []
+    }
+    /// Deletes a file, if it still has the `sha256` the app read. So a person discards a new one.
+    DeleteSessionFile = "deleteSessionFile" (DeleteSessionFileArgs => Empty) {
+        scope: None, level: Internal, servers: Both, feature: DELETE_FILE, changes_state: true,
         pushes: []
     }
     /// Reads a file that an answer names, also one outside the session's folder.

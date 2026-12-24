@@ -104,6 +104,7 @@ open_enum! {
         Projects = "projects",
         NoProject = "noProject",
         PullRequests = "pullRequests",
+        DeleteFile = "deleteFile",
         Machines = "machines",
         Agents = "agents",
         AgentAccounts = "agentAccounts",

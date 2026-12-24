@@ -68,6 +68,7 @@ const OFFERED: &[&str] = &[
     "searchSessionFiles",
     "readSessionFile",
     "writeSessionFile",
+    "deleteSessionFile",
     "readSessionOutput",
     "getSessionChanges",
     "getSessionDiff",

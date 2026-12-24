@@ -680,6 +680,8 @@ const BUNDLED: &[(&str, &str)] = bundle![
     "workspace/21-pull-requests",
     "workspace/22-extras-owner-only",
     "workspace/26-watch-git",
+    "workspace/27-delete-file",
+    "workspace/28-delete-file-owner-only",
 ];
 
 /// Every scenario, from the crate itself. For a server in another repository, whose tests have no checkout of this one.
