@@ -160,6 +160,11 @@ impl Workbench {
         Ok(self.reader().owed_messages(thread_id)?.len())
     }
 
+    /// [`Workbench::waiting_message_count`] of every session that has any, in one read.
+    pub fn waiting_message_counts(&self) -> Result<std::collections::HashMap<String, usize>> {
+        self.reader().owed_counts()
+    }
+
     /// The seqs of the messages that wait for the running turn, first the next one.
     fn waiting_messages(&self, thread_id: &str) -> Vec<i64> {
         let line = self.waiting_line(thread_id);

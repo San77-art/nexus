@@ -382,6 +382,17 @@ impl Engine {
             .ok()
     }
 
+    /// [`Engine::waiting_message_count`] of every session that has any. Empty while the service holds the store.
+    pub fn waiting_message_counts(&self) -> std::collections::HashMap<String, usize> {
+        let Some(own) = self.own() else {
+            return Default::default();
+        };
+        let counts = own.workbench().waiting_message_counts();
+        counts
+            .map_err(|error| eprintln!("Could not count the messages that wait: {error}"))
+            .unwrap_or_default()
+    }
+
     /// The app's workbench: the store's when the app holds it, else one in memory.
     pub fn workbench(&self) -> &Workbench {
         self.api.workbench()
