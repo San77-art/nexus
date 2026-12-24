@@ -41,8 +41,6 @@ pub(super) struct Peek {
     wait: Option<Task<()>>,
     /// The card's body, its one part that scrolls. Another row's card starts at its top.
     body: ScrollHandle,
-    /// The messages that waited in the hovered session when the pointer last came onto it.
-    waiting_messages: usize,
 }
 
 impl Peek {
@@ -127,11 +125,6 @@ impl Workspace {
         let now = Instant::now();
         if !hovered && self.peek.hovers(id) && self.peek.over_card {
             return;
-        }
-        if hovered {
-            // Read once here, not at each frame the card draws.
-            let count = self.runner.as_ref().and_then(|runner| runner.waiting_message_count(id));
-            self.peek.waiting_messages = count.unwrap_or_default();
         }
         if !hovered && self.peek.shows(id) {
             let id = id.to_string();
@@ -354,7 +347,13 @@ impl Workspace {
                 .into_any_element()
         }));
         head.extend(cloud_detail.map(|detail| div().text_color(palette.faint).child(detail).into_any_element()));
-        head.extend(waiting_messages_text(self.peek.waiting_messages).map(|text| {
+        // Read as the card draws, so it never shows a message the agent has been given since the card opened.
+        let waiting = self
+            .runner
+            .as_ref()
+            .and_then(|runner| runner.waiting_message_count(&session.id))
+            .unwrap_or_default();
+        head.extend(waiting_messages_text(waiting).map(|text| {
             div()
                 .debug_selector(|| "session-peek-waiting-messages".into())
                 .text_color(palette.faint)
