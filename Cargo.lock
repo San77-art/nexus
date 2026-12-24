@@ -6984,6 +6984,7 @@ dependencies = [
  "nexus-desktop-core",
  "nexus-desktop-models",
  "nexus-desktop-services",
+ "nexus-desktop-transcript",
  "nexus-desktop-ui",
  "nexus-task",
  "nexus-workbench",
