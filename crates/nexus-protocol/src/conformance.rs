@@ -22,6 +22,7 @@ use std::task::{Context, Poll, Waker};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::agents::AgentStatus;
 use crate::machines::Machine;
 use crate::rows::{Org, Project};
 
@@ -105,6 +106,9 @@ pub struct Setup {
     /// The person's cloud machines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub machines: Vec<Machine>,
+    /// The agents of the server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<AgentStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<SetupStart>,
     /// The server is a computer's engine, with remote control on, and it opened the connection itself. The scenario is
@@ -614,6 +618,8 @@ const BUNDLED: &[(&str, &str)] = bundle![
     "48-agent-asks",
     "49-start-request",
     "50-machines",
+    "51-agents",
+    "52-agent-accounts",
     "58-last-turn",
     "59-fork",
     "computer/01-connects-out",

@@ -17,6 +17,9 @@ mod actions_tests;
 mod agent_work;
 #[cfg(test)]
 mod agent_work_tests;
+pub(crate) mod agents;
+#[cfg(test)]
+mod agents_tests;
 #[cfg(test)]
 mod bare_machine;
 mod calls;
@@ -181,6 +184,7 @@ fn server_hello(server: &Server, limits: Limits) -> ServerHello {
         Feature::Folders,
         Feature::Projects,
         Feature::NoProject,
+        Feature::Agents,
     ];
     let shares = server.api.workbench().shares_commands();
     if server.shells.is_some() || shares {

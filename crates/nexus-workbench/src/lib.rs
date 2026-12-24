@@ -3429,7 +3429,8 @@ impl Workbench {
 
     // Accounts.
 
-    fn accounts_root(&self) -> Result<PathBuf> {
+    /// Where the extra accounts are. An error: this host has none.
+    pub fn accounts_root(&self) -> Result<PathBuf> {
         self.config()
             .accounts
             .ok_or_else(|| "Extra plan accounts aren't available here.".to_string())
