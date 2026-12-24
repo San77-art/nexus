@@ -795,4 +795,6 @@ async fn the_count_says_how_many_messages_wait() {
     workbench.queue("t", "one").await.expect("queue");
     workbench.queue("t", "two").await.expect("queue");
     assert_eq!(workbench.waiting_message_count("t").expect("count"), 2);
+    let counts = workbench.waiting_message_counts().expect("counts");
+    assert_eq!(counts, [("t".to_string(), 2)].into_iter().collect());
 }

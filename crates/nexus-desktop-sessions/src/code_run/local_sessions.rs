@@ -56,6 +56,11 @@ impl CodeRunner {
         self.api.waiting_message_count(thread_id)
     }
 
+    /// The messages that wait in each session of this computer that has any.
+    pub fn waiting_message_counts(&self) -> std::collections::HashMap<String, usize> {
+        self.api.waiting_message_counts()
+    }
+
     pub fn local_sessions(&self) -> LocalSessions {
         let sessions = LocalSessions::new(self.api.clone(), self.acp_runner(), self.keep_running.clone());
         LocalSessions {
