@@ -7588,7 +7588,7 @@ impl Workbench {
             // The run confirms the account after preparing the sandbox. The saved intent may have changed during launch.
             request.required_payer = required_payer;
             behavior.refuse_request(request)
-        } else if local_run.is_some() && !launch.session_mcp.nexus_off {
+        } else if local_run.is_some() && launch.session_mcp.nexus_off.is_none() {
             agent_launch::check_local_subscription(agent, required_payer, &launch.spawn).await
         } else {
             computer::settings::check_spawn_payer(
