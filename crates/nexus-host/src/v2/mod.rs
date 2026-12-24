@@ -14,6 +14,8 @@
 mod actions;
 #[cfg(test)]
 mod actions_tests;
+#[cfg(test)]
+mod agent_accounts_tests;
 mod agent_work;
 #[cfg(test)]
 mod agent_work_tests;
@@ -253,6 +255,9 @@ fn hello(first: Option<Frame>, server: &Server, peer: Peer, limits: Limits) -> R
     if actions::offered(server, peer) {
         ours.features.push(Feature::Actions);
     }
+    if agents::offered(server, peer) {
+        ours.features.push(Feature::AgentAccounts);
+    }
     Ok(Welcome {
         ours,
         offers,
@@ -420,7 +425,10 @@ pub(crate) async fn serve<Si, St>(
                             } else {
                                 // Each call runs on its own, so one that waits holds back no other.
                                 nexus_task::spawn(async move {
-                                    let runs = client.holds_for_ui(&call);
+                                    let runs = match call.call == ops::CheckAgents::INFO.name {
+                                        true => Some(client.running.starts_on_agents()),
+                                        false => client.holds_for_ui(&call),
+                                    };
                                     let id = call.id;
                                     let frame = answered(id, client.answer(call).await);
                                     let _ = outbox.send(Out::answer(frame)).await;

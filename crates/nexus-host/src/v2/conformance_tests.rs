@@ -51,7 +51,7 @@ const SKIPPED: &[(&str, &str)] = &[
         "agents",
         "the host reads the agents of its own computer (agents_tests.rs plays them)",
     ),
-    ("agent-accounts", "this host changes no accounts yet"),
+    ("agent-accounts", "agent_accounts_tests.rs plays the sign-ins"),
     (
         "pull-request",
         "the code host is behind this computer's `gh` (`pull_requests_tests.rs` has a stand-in)",
@@ -319,6 +319,7 @@ impl Host {
         let config = Config {
             scope: SCOPE.into(),
             terminal: true,
+            accounts: Some(root.path().join("accounts")),
             ..Config::default()
         };
         let workbench = Workbench::new(Store::in_memory().expect("store"), host.clone(), config).expect("workbench");
