@@ -14,7 +14,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::session_peek_frame::{Zones, frame, title_row};
-use super::sidebar::{session_state_word, status_mark};
+use super::sidebar::{session_state_word, status_mark, waiting_messages_text};
 use super::{Workspace, glyph};
 use crate::code::{self, CodeSession, Status};
 use crate::motion;
@@ -41,6 +41,8 @@ pub(super) struct Peek {
     wait: Option<Task<()>>,
     /// The card's body, its one part that scrolls. Another row's card starts at its top.
     body: ScrollHandle,
+    /// The messages that waited in the hovered session when the pointer last came onto it.
+    waiting_messages: usize,
 }
 
 impl Peek {
@@ -125,6 +127,11 @@ impl Workspace {
         let now = Instant::now();
         if !hovered && self.peek.hovers(id) && self.peek.over_card {
             return;
+        }
+        if hovered {
+            // Read once here, not at each frame the card draws.
+            let count = self.runner.as_ref().and_then(|runner| runner.waiting_message_count(id));
+            self.peek.waiting_messages = count.unwrap_or_default();
         }
         if !hovered && self.peek.shows(id) {
             let id = id.to_string();
@@ -347,6 +354,13 @@ impl Workspace {
                 .into_any_element()
         }));
         head.extend(cloud_detail.map(|detail| div().text_color(palette.faint).child(detail).into_any_element()));
+        head.extend(waiting_messages_text(self.peek.waiting_messages).map(|text| {
+            div()
+                .debug_selector(|| "session-peek-waiting-messages".into())
+                .text_color(palette.faint)
+                .child(text)
+                .into_any_element()
+        }));
         let mut body: Vec<AnyElement> = wake
             .map(IntoElement::into_any_element)
             .into_iter()
