@@ -839,6 +839,8 @@ pub struct Workspace {
     inbox_state: nexus_desktop_inbox::state::InboxState,
     /// The sessions whose branches would conflict, as last compared (`inbox_view::compare_branches`).
     clashes: Vec<nexus_workbench::conflict_radar::Clash>,
+    /// A comparison is running, so another one does not start.
+    comparing: bool,
     docs: docs_view::DocsState,
     issues: issues_view::IssuesState,
     /// Where the person has been, and where in that list they are (Back and Forward).
@@ -1233,10 +1235,15 @@ impl Workspace {
                 cx.background_executor()
                     .timer(crate::wakeups::pace(INBOX_LIST_POLL, cx))
                     .await;
-                let alive = this.update(cx, |this, _| {
-                    if matches!(this.view, View::Inbox) && matches!(this.auth, Auth::SignedIn) {
+                let alive = this.update(cx, |this, cx| {
+                    if !matches!(this.view, View::Inbox) {
+                        return;
+                    }
+                    if matches!(this.auth, Auth::SignedIn) {
                         this.reload_inbox();
                     }
+                    // Agents keep editing while the list is open, and the sessions may load after it opens.
+                    this.compare_branches(cx);
                 });
                 if alive.is_err() {
                     break;
@@ -1455,6 +1462,7 @@ impl Workspace {
             page_open: Default::default(),
             inbox_state: inbox_view::new_state(),
             clashes: Vec::new(),
+            comparing: false,
             docs: docs_view::DocsState::new(),
             issues: issues_view::IssuesState::new(),
             journal: navigation::Journal::default(),
@@ -2447,6 +2455,9 @@ impl Workspace {
             if matches!(self.view, View::Inbox) {
                 self.reload_inbox();
             }
+        }
+        if matches!(self.view, View::Inbox) {
+            self.compare_branches(cx);
         }
         // The bots list reads slowly while no window has the focus (`Bots::refresh`).
         if let Some(bots) = self.org_scope.bots.clone() {

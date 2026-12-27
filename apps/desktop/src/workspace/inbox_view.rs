@@ -63,7 +63,7 @@ impl Workspace {
 
     /// Compares the branches of this computer's sessions, away from the window: git merges every two in memory.
     pub(super) fn compare_branches(&mut self, cx: &mut Context<Self>) {
-        let Some(runner) = self.runner.as_ref() else {
+        let Some(runner) = self.runner.as_ref().filter(|_| !self.comparing) else {
             return;
         };
         let ids: Vec<String> = self
@@ -75,9 +75,11 @@ impl Workspace {
             .collect();
         let candidates = runner.conflict_candidates(&ids);
         let compare = cx.background_spawn(async move { nexus_workbench::conflict_radar::scan(&candidates) });
+        self.comparing = true;
         cx.spawn(async move |this, cx| {
             let clashes = compare.await;
             let _ = this.update(cx, |this, cx| {
+                this.comparing = false;
                 this.clashes = clashes;
                 cx.notify();
             });
