@@ -64,6 +64,11 @@ impl CodeRunner {
         self.api.waiting_message_counts()
     }
 
+    /// The sessions among `ids` that have a worktree to compare.
+    pub fn conflict_candidates(&self, ids: &[String]) -> Vec<nexus_workbench::conflict_radar::Candidate> {
+        self.api.conflict_candidates(ids)
+    }
+
     pub fn local_sessions(&self) -> LocalSessions {
         let sessions = LocalSessions::new(self.api.clone(), self.acp_runner(), self.keep_running.clone());
         LocalSessions {
